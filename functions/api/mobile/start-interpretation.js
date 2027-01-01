@@ -10,8 +10,7 @@ import {
   setLastUsed,
   getIP,
   extractJson,
-  extractText,
-  callAI,
+  askAI,
   normalizeDream,
   generateGuestId,
   requireApiKey,
@@ -145,36 +144,21 @@ export async function onRequestPost({ request, env }) {
       });
     }
 
-    let raw;
-    try {
-      const aiResult = await callAI(
-        env,
-        [
-          { role: "system", content: SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: `نص الحلم:\n${dream}`,
-          },
-        ],
-        400
-      );
-      raw = extractText(aiResult);
-    } catch (err) {
-      console.error(
-        "start AI error",
-        err && err.message ? err.message : err
-      );
+    const { value: questions } = await askAI(
+      env,
+      [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: `نص الحلم:\n${dream}` },
+      ],
+      {
+        maxTokens: 600,
+        timeoutMs: 18_000,
+        parse: (text) => sanitizeQuestions(extractJson(text)),
+      }
+    );
+    if (!questions) {
       return json(
         { status: "error", error: "تعذر توليد الأسئلة الآن. حاول مرة أخرى." },
-        502
-      );
-    }
-
-    const questions = sanitizeQuestions(extractJson(raw));
-    if (!questions) {
-      console.error("start bad output", raw.slice(0, 300));
-      return json(
-        { status: "error", error: "لم تصل أسئلة صالحة. حاول مرة أخرى." },
         502
       );
     }
