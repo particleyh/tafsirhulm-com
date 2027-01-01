@@ -6,7 +6,15 @@ const COOLDOWN_KEY = "tafsir_next_ok";
 export async function loadHistory() {
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    return raw ? JSON.parse(raw) : [];
+    const list = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((x) => x && typeof x === "object")
+      .map((x) => ({
+        ...x,
+        dream: String(x.dream ?? ""),
+        interpretation: String(x.interpretation ?? ""),
+      }));
   } catch {
     return [];
   }

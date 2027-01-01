@@ -25,6 +25,8 @@ export default function HomeScreen({ navigation }) {
   const [error, setError] = useState("");
 
   const canSubmit = useMemo(() => dream.trim().length >= 10, [dream]);
+  // Must be a real boolean: Android crashes when `disabled` gets a number.
+  const startDisabled = busy || !canSubmit;
 
   async function onStart() {
     if (busy) return;
@@ -130,9 +132,9 @@ export default function HomeScreen({ navigation }) {
 
           <TouchableOpacity
             activeOpacity={0.85}
-            style={[styles.cta, (!canSubmit | busy) && styles.ctaDisabled, shadows.gold]}
+            style={[styles.cta, startDisabled && styles.ctaDisabled, shadows.gold]}
             onPress={onStart}
-            disabled={busy | !canSubmit}
+            disabled={startDisabled}
           >
             {busy ? (
               <ActivityIndicator color="#1A1405" />

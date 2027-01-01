@@ -6,6 +6,10 @@ on:
     paths:
       - "app/**"
       - ".github/workflows/build-aab.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/build-aab.yml"
   workflow_dispatch:
 
 concurrency:
@@ -240,6 +244,7 @@ jobs:
           retention-days: 90
 
       - name: Attach to GitHub Release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

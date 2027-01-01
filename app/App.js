@@ -9,6 +9,7 @@ import QuestionsScreen from "./src/screens/QuestionsScreen";
 import ResultScreen from "./src/screens/ResultScreen";
 import HistoryScreen from "./src/screens/HistoryScreen";
 import BannerFooter from "./src/components/BannerFooter";
+import ErrorBoundary from "./src/components/ErrorBoundary";
 import { colors } from "./src/theme";
 import { initAds } from "./src/lib/ads";
 
@@ -74,9 +75,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <NavigationContainer theme={navTheme}>
-        <RootLayout />
-      </NavigationContainer>
+      <ErrorBoundary>
+        <NavigationContainer theme={navTheme}>
+          <RootLayout />
+        </NavigationContainer>
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }

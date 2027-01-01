@@ -74,7 +74,8 @@ export async function startInterpretation({ dream, gender }) {
   const d = data && data.data ? data.data : data;
   return {
     guestId: (d && d.guest_id) || "",
-    questions: (d && d.questions) || [],
+    questions: (Array.isArray(d && d.questions) ? d.questions : [])
+      .filter((q) => typeof q === "string" && q.trim()),
   };
 }
 
