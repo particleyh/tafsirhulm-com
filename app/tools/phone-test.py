@@ -80,10 +80,20 @@ check_alive("opened the app")
 must(find("ابدأ التفسير", wait=60), "home screen")
 shot("1-home")
 
+def swipe(up):
+    a, b = ("1400", "700") if up else ("700", "1400")
+    adb("shell", "input", "swipe", "40", a, "40", b, "400")
+    time.sleep(1)
+
+
+swipe(up=True)
 tap(must(find("سجل الأحلام"), "history link"))
 time.sleep(3)
 check_alive("opened the history")
+shot("1-history")
 adb("shell", "input", "keyevent", "4")
+time.sleep(2)
+swipe(up=False)
 
 tap(must(find(cls="EditText"), "dream box"))
 time.sleep(2)

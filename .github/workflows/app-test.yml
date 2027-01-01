@@ -71,7 +71,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           profile: pixel_6
-          script: python3 app/tools/phone-test.py
+          script: NEED_SERVER=1 python3 app/tools/phone-test.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

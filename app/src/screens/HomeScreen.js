@@ -80,7 +80,7 @@ export default function HomeScreen({ navigation }) {
             style={styles.logo}
             resizeMode="contain"
           />
-          <Text style={styles.title}>مفسّر الأحلام{"\n"}</Text>
+          <Text style={styles.title}>مفسّر الأحلام</Text>
           <Text style={styles.subtitle}>
             اكتب حلمك، أجب عن أسئلة قصيرة، واحصل على تفسير فوري خلال لحظات.
           </Text>
