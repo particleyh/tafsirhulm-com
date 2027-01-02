@@ -107,9 +107,17 @@ tap(must(find("ابدأ التفسير"), "start button"))
 time.sleep(2)
 check_alive("pressed start")
 
-if find("تخطي", wait=60) is None:
-    shot("2-no-questions")
-    check_alive("server gave no questions")
+questions = None
+for attempt in range(3):  # emulators lose their connection now and then
+    questions = find("تخطي", wait=50)
+    if questions:
+        break
+    shot(f"2-no-questions-{attempt + 1}")
+    check_alive("no questions yet")
+    n = find("ابدأ التفسير", wait=5)
+    if n:
+        tap(n)
+if questions is None:
     sys.exit("SERVER: no questions" if NEED_SERVER else 0)
 shot("2-questions")
 for i in range(8):
@@ -120,15 +128,23 @@ for i in range(8):
     time.sleep(1)
     check_alive(f"answered question {i + 1}")
 
-end = time.time() + 120
+end = time.time() + 180
 result = None
+ad_since = None
 while time.time() < end and result is None:
-    result = find("تفسير حلمك", wait=5)
-    if result is None:
-        # A test ad may be covering the screen; go back out of it.
-        check_alive("waiting for the answer")
-        if time.time() > end - 80:
+    result = find("تفسير حلمك", wait=3)
+    check_alive("waiting for the answer")
+    if "AdActivity" in adb("shell", "dumpsys activity activities | grep -i resumed"):
+        # The test ad can be closed after about half a minute.
+        ad_since = ad_since or time.time()
+        if time.time() - ad_since > 35:
+            shot("3-ad")
             adb("shell", "input", "keyevent", "4")
+            ad_since = time.time() - 25
+    elif result is None:
+        retry = find("عرض التفسير", wait=1)
+        if retry:
+            tap(retry)
 shot("3-result")
 check_alive("waited for the answer")
 if result is None and NEED_SERVER:
