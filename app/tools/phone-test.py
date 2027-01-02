@@ -110,12 +110,12 @@ check_alive("pressed start")
 questions = None
 for attempt in range(3):  # emulators lose their connection now and then
     questions = find("تخطي", wait=50)
-    if questions:
+    if questions is not None:
         break
     shot(f"2-no-questions-{attempt + 1}")
     check_alive("no questions yet")
     n = find("ابدأ التفسير", wait=5)
-    if n:
+    if n is not None:
         tap(n)
 if questions is None:
     sys.exit("SERVER: no questions" if NEED_SERVER else 0)
@@ -143,7 +143,7 @@ while time.time() < end and result is None:
             ad_since = time.time() - 25
     elif result is None:
         retry = find("عرض التفسير", wait=1)
-        if retry:
+        if retry is not None:
             tap(retry)
 shot("3-result")
 check_alive("waited for the answer")
