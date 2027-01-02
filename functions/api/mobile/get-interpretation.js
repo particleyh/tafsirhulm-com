@@ -10,8 +10,8 @@ import {
   setLastUsed,
   getIP,
   extractJson,
-  extractText,
-  callAI,
+  stripFences,
+  askAI,
   normalizeDream,
   generateGuestId,
   requireApiKey,
@@ -176,42 +176,34 @@ export async function onRequestPost({ request, env }) {
           .join("\n");
     }
 
-    let raw;
-    try {
-      const aiResult = await callAI(
-        env,
-        [
-          { role: "system", content: SYSTEM_PROMPT },
-          {
-            role: "user",
-            content:
-              "نص الحلم:\n" +
-              dream +
-              "\n\nجنس الحالم: " +
-              genderLabel +
-              answersBlock,
-          },
-        ],
-        900
-      );
-      raw = extractText(aiResult);
-    } catch (err) {
-      console.error("get AI error", err && err.message ? err.message : err);
+    const { value, raw } = await askAI(
+      env,
+      [
+        { role: "system", content: SYSTEM_PROMPT },
+        {
+          role: "user",
+          content:
+            "نص الحلم:\n" +
+            dream +
+            "\n\nجنس الحالم: " +
+            genderLabel +
+            answersBlock,
+        },
+      ],
+      {
+        maxTokens: 2000,
+        timeoutMs: 27_000,
+        parse: (text) => composeInterpretation(extractJson(text)),
+      }
+    );
+
+    // Plain prose is still a usable answer; broken JSON is not.
+    const prose = stripFences(raw);
+    const interpretation =
+      value || (/^[{[]/.test(prose) ? "" : prose.slice(0, 6000));
+    if (!interpretation) {
       return json(
         { status: "error", error: "تعذر توليد التفسير الآن. حاول مرة أخرى." },
-        502
-      );
-    }
-
-    const parsed = extractJson(raw);
-    let interpretation = composeInterpretation(parsed);
-    if (!interpretation && raw && raw.trim()) {
-      interpretation = raw.trim().slice(0, 6000);
-    }
-    if (!interpretation) {
-      console.error("get bad output", String(raw).slice(0, 300));
-      return json(
-        { status: "error", error: "لم يصل تفسير واضح. حاول مرة أخرى." },
         502
       );
     }

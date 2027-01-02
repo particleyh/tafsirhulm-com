@@ -1,7 +1,7 @@
 {
   "name": "تفسير الاحلام - مفسر الجد حلمي",
   "slug": "hlamt",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "orientation": "portrait",
   "icon": "./assets/icon.png",
   "userInterfaceStyle": "dark",
@@ -22,7 +22,7 @@
     },
     "edgeToEdgeEnabled": true,
     "package": "com.tafsirhulm",
-    "versionCode": 20
+    "versionCode": 21
   },
   "web": {
     "favicon": "./assets/favicon.png"
@@ -39,6 +39,8 @@
       "expo-build-properties",
       {
         "android": {
+          "compileSdkVersion": 36,
+          "targetSdkVersion": 36,
           "enableProguardInReleaseBuilds": true,
           "enableShrinkResourcesInReleaseBuilds": true,
           "enablePngCrunchInReleaseBuilds": true,

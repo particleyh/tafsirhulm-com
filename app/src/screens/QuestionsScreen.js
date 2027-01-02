@@ -38,16 +38,23 @@ export default function QuestionsScreen({ route, navigation }) {
 
   async function finish() {
     if (busy) return;
-    setBusy(true);
     setError("");
 
+    // After the daily limit the wait is a whole day, so say it up front.
+    const left = await getCooldownLeftSec();
+    if (left > 60) {
+      setError("وصلت للحد اليومي. حاول غداً.");
+      return;
+    }
+
+    setBusy(true);
     try {
       await showRewardedAd({ timeoutMs: 10000 });
     } catch {}
 
-    const left = await getCooldownLeftSec();
-    if (left > 0) {
-      await new Promise((r) => setTimeout(r, left * 1000 + 300));
+    const wait = await getCooldownLeftSec();
+    if (wait > 0) {
+      await new Promise((r) => setTimeout(r, wait * 1000 + 300));
     }
 
     try {

@@ -13,6 +13,7 @@ import * as Clipboard from "expo-clipboard";
 import { colors, radius, spacing, shadows } from "../theme";
 import { createShare, prettyInterpretation } from "../lib/api";
 import { saveDream } from "../lib/storage";
+import { toUserMessage } from "../lib/errors";
 
 function Block({ title, body, expandable = true }) {
   const [open, setOpen] = useState(false);
@@ -78,7 +79,7 @@ export default function ResultScreen({ route, navigation }) {
         title: "تفسير حلمي",
       });
     } catch (err) {
-      setError(err && err.message ? err.message : "تعذر إنشاء الرابط.");
+      setError(await toUserMessage(err, "تعذر إنشاء الرابط."));
     } finally {
       setSharing(false);
     }

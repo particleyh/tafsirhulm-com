@@ -23,13 +23,16 @@ export function initAds() {
   if (adsReady) return Promise.resolve(true);
   if (!isAndroid) return Promise.resolve(false);
   if (!initPromise) {
-    initPromise = mobileAds
-      .initialize()
-      .then(() => {
+    // async, so a failure inside the ads library can never reach the screen.
+    initPromise = (async () => {
+      try {
+        await mobileAds().initialize();
         adsReady = true;
-        return true;
-      })
-      .catch(() => false);
+      } catch {
+        initPromise = null;
+      }
+      return adsReady;
+    })();
   }
   return initPromise;
 }

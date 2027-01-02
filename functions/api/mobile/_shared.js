@@ -1,4 +1,11 @@
-export const MODEL = "@cf/qwen/qwen3-30b-a3b-fp8";
+/**
+ * Tried in order. Cloudflare retires models from time to time, so there is
+ * always a second one to fall back to.
+ */
+export const MODELS = [
+  "@cf/google/gemma-4-26b-a4b-it",
+  "@cf/zai-org/glm-4.7-flash",
+];
 export const MIN_DREAM_LEN = 10;
 export const MAX_DREAM_LEN = 3000;
 const CACHE_TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -246,13 +253,46 @@ export function extractText(aiResult) {
   return "";
 }
 
-export async function callAI(env, messages, maxTokens) {
-  return env.AI.run(MODEL, {
-    messages,
-    max_tokens: maxTokens,
-    temperature: 0.5,
-    enable_thinking: false,
+function withTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms);
   });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Ask each model in turn until `parse` accepts an answer.
+ * Returns { value, raw }: value is null when no answer was accepted, raw is the
+ * last text received ("" when every model failed). Never throws.
+ */
+export async function askAI(
+  env,
+  messages,
+  { maxTokens, parse, temperature = 0.5, timeoutMs = 25_000 }
+) {
+  let raw = "";
+  for (const model of MODELS) {
+    try {
+      const result = await withTimeout(
+        env.AI.run(model, {
+          messages,
+          max_tokens: maxTokens,
+          temperature,
+          chat_template_kwargs: { enable_thinking: false },
+        }),
+        timeoutMs
+      );
+      const text = extractText(result);
+      if (text) raw = text;
+      const value = parse(text);
+      if (value) return { value, raw: text };
+      console.error("AI bad output", model, text.slice(0, 300));
+    } catch (err) {
+      console.error("AI error", model, err && err.message ? err.message : err);
+    }
+  }
+  return { value: null, raw };
 }
 
 export function normalizeDream(dream) {

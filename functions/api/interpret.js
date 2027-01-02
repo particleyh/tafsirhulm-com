@@ -1,9 +1,12 @@
-const MODEL = "@cf/qwen/qwen3-30b-a3b-fp8";
+import { askAI } from "./mobile/_shared.js";
+
 const COOLDOWN_MS = 30_000;
 const MAX_DREAM_LEN = 3000;
 const MIN_DREAM_LEN = 10;
 const CACHE_TTL_SECONDS = 60 * 60 * 24 * 7;
-const CACHE_VERSION = "v2-long-predictive";
+// Dictionary answers are a stopgap: keep them briefly so the real one can return.
+const FALLBACK_TTL_SECONDS = 60 * 5;
+const CACHE_VERSION = "v3-long-predictive";
 
 const SYSTEM_PROMPT = `أنت "الجد حلمي" — أشهر مفسّر أحلام عربي، ورثت علم التعبير عن كتب ابن سيرين وأبو بكر النابلسي وابن شاهين والصائغ الكردي ومجدود الكواشي، مع خبرة عقود في علم النفس.
 
@@ -1177,24 +1180,6 @@ function extractJson(raw) {
   }
 }
 
-function extractText(aiResult) {
-  if (!aiResult || typeof aiResult !== "object") return "";
-  if (typeof aiResult.response === "string" && aiResult.response.trim()) {
-    return aiResult.response;
-  }
-  if (typeof aiResult.result === "string" && aiResult.result.trim()) {
-    return aiResult.result;
-  }
-  const choice = Array.isArray(aiResult.choices)
-    ? aiResult.choices[0]
-    : null;
-  const msg = choice && choice.message ? choice.message : null;
-  if (msg && typeof msg.content === "string" && msg.content.trim()) {
-    return msg.content;
-  }
-  return "";
-}
-
 function sanitizeResult(data) {
   if (!data || typeof data !== "object") return null;
   const title = stripForeign(
@@ -1327,30 +1312,27 @@ export async function onRequestPost({ request, env }) {
     // If AI binding missing → dictionary fallback (never blank)
     if (!env.AI) {
       const fb = matchFallback(dream);
-      await cachePut(cacheKey, fb, CACHE_TTL_SECONDS);
+      await cachePut(cacheKey, fb, FALLBACK_TTL_SECONDS);
       await setLastUsed(ipHash, now);
       return json({ ...fb, fallback: true });
     }
 
-    let aiResult = null;
-    let aiErr = null;
-    try {
-      aiResult = await env.AI.run(MODEL, {
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `نص الحلم:\n${dream}\n\nتذكير: التفسير إلزامي 450 كلمة فما فوق في حقل analysis، مع أقوال ابن سيرين/النابلسي لكل رمز وفقرة تنبؤ بمستقبل مفصلة.` },
-        ],
-        max_tokens: 2000,
+    const { value: parsed, raw } = await askAI(
+      env,
+      [
+        { role: "system", content: SYSTEM_PROMPT },
+        {
+          role: "user",
+          content: `نص الحلم:\n${dream}\n\nتذكير: التفسير إلزامي 450 كلمة فما فوق في حقل analysis، مع أقوال ابن سيرين/النابلسي لكل رمز وفقرة تنبؤ بمستقبل مفصلة.`,
+        },
+      ],
+      {
+        maxTokens: 3000,
         temperature: 0.75,
-        enable_thinking: false,
-      });
-    } catch (err) {
-      aiErr = err;
-      console.error("AI error", err && err.message ? err.message : err);
-    }
-
-    const raw = aiResult ? extractText(aiResult) : "";
-    const parsed = sanitizeResult(extractJson(raw));
+        timeoutMs: 45_000,
+        parse: (text) => sanitizeResult(extractJson(text)),
+      }
+    );
 
     if (parsed) {
       await cachePut(cacheKey, parsed, CACHE_TTL_SECONDS);
@@ -1360,12 +1342,8 @@ export async function onRequestPost({ request, env }) {
 
     // AI returned junk/empty → dictionary fallback (never blank)
     const fb = matchFallback(dream);
-    await cachePut(cacheKey, fb, CACHE_TTL_SECONDS);
+    await cachePut(cacheKey, fb, FALLBACK_TTL_SECONDS);
     await setLastUsed(ipHash, now);
-    if (aiErr) {
-      // still 200 with fallback so clients don't hard-fail
-      return json({ ...fb, fallback: true });
-    }
     if (raw.trim()) {
       const stripped = stripForeign(stripFences(raw));
       if (stripped.length > 40) {
@@ -1375,7 +1353,7 @@ export async function onRequestPost({ request, env }) {
           symbols: [],
           conclusion: GENERIC_CONCLUSION,
         };
-        await cachePut(cacheKey, soft, CACHE_TTL_SECONDS);
+        await cachePut(cacheKey, soft, FALLBACK_TTL_SECONDS);
         return json(soft);
       }
     }
